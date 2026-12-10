@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Streetlight Fault Reporting System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f6f3fa;--surf:#ffffff;--ink:#14091f;--mute:#625b72;--line:#e4dff0;--lamp:#5b2a9a;--lampink:#ffffff;--ok:#1b7f4d;--warn:#b45309;--info:#5b2a9a;--night:#150a2e;--cobalt:#5b2a9a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;letter-spacing:-.005em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.hidden{display:none!important}
+/* auth */
+.auth{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:28px 16px;background:radial-gradient(circle at 50% 0,#2f1760,#0d0620 72%)}
+.authhead{text-align:center;color:#fff}
+.authhead small{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#cdbfe6;margin-bottom:6px}
+.authhead h1{font-size:clamp(1.8rem,3.4vw,2.6rem);font-weight:500}
+.authhead h1 em,.msg h2 em{color:#ffb3c7;font-weight:500}
+.authfoot{margin:0;font-size:.82rem;color:#cdbfe6}
+.authcard{position:relative;width:min(1040px,94vw);height:600px;background:var(--surf);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.stage{position:absolute;top:0;bottom:0;width:60%;background:linear-gradient(160deg,#2f1760,#0d0620);color:#fff;overflow:hidden;transition:left .8s cubic-bezier(.7,0,.2,1),clip-path .8s cubic-bezier(.7,0,.2,1)}
+.auth[data-mode="login"] .stage{left:40%;clip-path:polygon(15% 0,100% 0,100% 100%,0 100%)}
+.auth[data-mode="register"] .stage{left:0;clip-path:polygon(0 0,100% 0,85% 100%,0 100%)}
+.msg{position:absolute;top:50%;transform:translateY(-50%);width:290px;z-index:1;transition:opacity .4s}
+.auth[data-mode="login"] .msg{left:104px}
+.auth[data-mode="register"] .msg{left:262px}
+.auth[data-mode="login"] .m-reg,.auth[data-mode="register"] .m-login{opacity:0;pointer-events:none}
+.msg h2{font-size:2.7rem;font-weight:500;margin-bottom:12px}
+.msg p{margin:0 0 18px;color:#d4c9e6}
+.swbtn{background:none;border:1.5px solid rgba(255,255,255,.6);color:#fff;border-radius:99px;padding:9px 22px;font-weight:600;cursor:pointer}
+.swbtn:hover{background:rgba(255,255,255,.14)}
+.authbox{position:absolute;top:0;bottom:0;width:40%;padding:30px 38px;display:flex;flex-direction:column;justify-content:center;transition:opacity .25s}
+.auth[data-mode="login"] .authbox{left:0}
+.auth[data-mode="register"] .authbox{right:0}
+.auth.moving .authbox,.auth.moving .lamp{opacity:0}
+.switch{display:none;margin:14px 0 0}
+.linkbtn{background:none;border:0;color:var(--info);cursor:pointer;padding:0;text-decoration:underline;font:inherit}
+/* street lamp */
+.lamp{position:absolute;top:0;width:420px;height:100%;pointer-events:none;transition:opacity .2s}
+.auth[data-mode="register"] .lamp{left:0}
+.auth[data-mode="login"] .lamp{right:0;transform:scaleX(-1)}
+.lamp .glow,.lamp .halo{animation:blink 4.5s linear infinite}
+.lamp .lamphead{animation:headblink 4.5s linear infinite}
+@keyframes blink{0%,66%{opacity:1}67%,99%{opacity:0}100%{opacity:1}}
+@keyframes headblink{0%,66%{fill:#ffffff}67%,99%{fill:#4a3d66}100%{fill:#ffffff}}
+@media (prefers-reduced-motion:reduce){.lamp .glow,.lamp .halo,.lamp .lamphead{animation:none}}
+.panel{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;padding:32px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:24px;box-shadow:0 1px 3px rgba(10,10,10,.08),0 6px 18px rgba(10,10,10,.06)}
+.authbox{width:100%;max-width:400px}
+.authbox h2{font-size:2.1rem;margin-bottom:4px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px;overflow-x:auto}
+.tab{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;font-weight:500;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-color:var(--lamp)}
+label{display:block;font-weight:600;font-size:.9rem;margin:14px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+textarea{min-height:90px;resize:vertical}
+.btn{background:var(--cobalt);color:#fff;border:0;border-radius:6px;padding:11px 18px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn.full{width:100%;margin-top:18px}
+.err{color:#c0392b;font-size:.9rem;min-height:1.3em;margin-top:8px}
+.creds{font-size:.85rem;color:var(--mute);margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+.creds button{background:none;border:0;color:var(--info);cursor:pointer;padding:0;text-decoration:underline}
+/* app */
+header.top{background:var(--night);color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+header.top strong{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:1.4rem}
+header.top .who{font-size:.9rem;color:#d3c9e3}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--night);z-index:10}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{padding:14px 16px}.stat b{font:600 2.2rem "Cormorant Garamond",Georgia,serif;display:block}.stat span{color:var(--mute);font-size:.85rem}
+.rep{display:grid;grid-template-columns:96px 1fr auto;gap:16px;padding:14px;margin-bottom:12px;align-items:start}
+.rep img,.rep .noimg{width:96px;height:72px;object-fit:cover;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.rep h3{font-size:1.3rem}.rep p{margin:4px 0 0;color:var(--mute);font-size:.92rem}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:600;border:1px solid currentColor}
+.s0{color:var(--mute)}.s1{color:var(--info)}.s2{color:var(--warn)}.s3{color:var(--ok)}
+.rep select{width:auto;font-size:.88rem;margin-top:6px}
+.empty{text-align:center;color:var(--mute);padding:32px}
+.photoprev{max-width:220px;border-radius:6px;margin-top:8px;display:block}
+.steps{list-style:none;padding:0;margin:16px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.steps li{border-top:4px solid var(--line);padding-top:8px;font-size:.85rem;color:var(--mute)}
+.steps li.done{border-color:var(--ok);color:var(--ink)}.steps li.now{border-color:var(--lamp);color:var(--ink);font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--night);color:#fff;padding:10px 18px;border-radius:8px;z-index:20}
+.note{color:var(--mute);font-size:.88rem}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.rep{grid-template-columns:72px 1fr}.rep>div:last-child{grid-column:1/-1}.rep img,.rep .noimg{width:72px;height:56px}.steps{grid-template-columns:1fr 1fr}header.top{padding:12px 16px}}
+@media(max-width:760px){
+.auth{justify-content:flex-start;gap:12px;padding:16px 10px 24px}
+.authhead h1{font-size:1.7rem}
+.authcard{width:100%;height:800px;border-radius:14px}
+.stage,.auth[data-mode="login"] .stage,.auth[data-mode="register"] .stage{left:0;right:0;width:100%;bottom:auto;height:330px;transition:top .8s cubic-bezier(.7,0,.2,1),clip-path .8s cubic-bezier(.7,0,.2,1)}
+.auth[data-mode="login"] .stage{top:0;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+.auth[data-mode="register"] .stage{top:470px;clip-path:polygon(0 0,100% 12%,100% 100%,0 100%)}
+.auth[data-mode="login"] .authbox,.auth[data-mode="register"] .authbox{position:absolute;left:0;right:auto;width:100%;max-width:none;height:470px;padding:18px 24px;justify-content:center}
+.auth[data-mode="login"] .authbox{top:330px}
+.auth[data-mode="register"] .authbox{top:0}
+.auth[data-mode="login"] .msg,.auth[data-mode="register"] .msg{left:58px;width:166px}
+.msg h2{font-size:1.9rem;margin-bottom:8px}
+.msg p{font-size:.8rem;line-height:1.4;margin-bottom:12px}
+.swbtn{padding:7px 16px;font-size:.85rem}
+.lamp,.auth[data-mode="login"] .lamp,.auth[data-mode="register"] .lamp{left:0;right:auto;transform:none;width:220px}
+.authbox h2{font-size:1.8rem}
+.auth label{margin:10px 0 3px}
+.btn.full{margin-top:14px}
+.creds{margin-top:10px;padding-top:8px;font-size:.76rem}
+.auth[data-mode="register"] .creds{display:none}
+}
+</style>
+</head>
+<body>
+
+<section id="auth" class="auth" data-mode="login">
+  <div class="authhead"><small>Dept. of CSE · Community Project 1BCP308</small><h1>Streetlight Fault <em>Reporting</em> System</h1></div>
+  <div class="authcard">
+    <div class="stage">
+      <svg class="lamp" viewBox="0 0 420 600" preserveAspectRatio="xMinYMin slice" aria-hidden="true">
+      <defs><radialGradient id="halo"><stop offset="0" stop-color="#fff2f7" stop-opacity="1"/><stop offset=".3" stop-color="#ffb3c7" stop-opacity=".85"/><stop offset="1" stop-color="#7a2e8a" stop-opacity="0"/></radialGradient><linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6e3" stop-opacity=".95"/><stop offset="1" stop-color="#ffd6e3" stop-opacity="0"/></linearGradient></defs>
+      <polygon class="glow" points="55,32 95,32 250,600 -100,600" fill="url(#beam)"/>
+      <circle class="halo" cx="75" cy="26" r="190" fill="url(#halo)"/>
+      <rect x="12" y="40" width="8" height="560" fill="#7d6a9e"/>
+      <path d="M16 40 Q16 20 46 20 L76 20" stroke="#7d6a9e" stroke-width="8" fill="none"/>
+      <rect class="lamphead" x="50" y="16" width="50" height="14" rx="6" fill="#ffffff"/>
+    </svg>
+      <div class="msg m-login"><h2>Welcome <em>back.</em></h2><p>Sign in to report a faulty streetlight and follow your complaint until it is resolved.</p><button class="swbtn" type="button" data-go="register">Create account</button></div>
+      <div class="msg m-reg"><h2>Start your <em>first report.</em></h2><p>One citizen account to report faults with a photo and track every complaint.</p><button class="swbtn" type="button" data-go="login">Sign in</button></div>
+    </div>
+    <div class="authbox">
+      <form id="loginForm" onsubmit="return false">
+        <h2>Sign in</h2>
+        <label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username">
+        <label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password">
+        <button class="btn full" id="lBtn" type="button">Log in</button>
+        <p class="note switch">New here? <button type="button" class="linkbtn" data-go="register">Create account</button></p>
+      </form>
+      <form id="regForm" class="hidden" onsubmit="return false">
+        <h2>Create account</h2>
+        <label for="rName">Full name</label><input id="rName" autocomplete="name">
+        <label for="rEmail">Email</label><input id="rEmail" type="email" autocomplete="username">
+        <label for="rPass">Password (6+ characters)</label><input id="rPass" type="password" autocomplete="new-password">
+        <button class="btn full" id="rBtn" type="button">Create account</button>
+        <p class="note switch">Already registered? <button type="button" class="linkbtn" data-go="login">Sign in</button></p>
+      </form>
+      <div class="err" id="authErr" role="alert"></div>
+      <div class="creds">Demo accounts:<br>
+        Citizen: <button type="button" data-fill="citizen@streetlight.demo|citizen123">citizen@streetlight.demo</button> / citizen123<br>
+        Admin: <button type="button" data-fill="admin@streetlight.demo|admin123">admin@streetlight.demo</button> / admin123<br>
+        <span class="note">Prototype only: accounts and complaints are stored in this browser, not on a server.</span>
+      </div>
+    </div>
+  </div>
+  <p class="authfoot">Dr. TTIT, K.G.F</p>
+</section>
+
+<section id="app" class="hidden">
+  <header class="top">
+    <strong>Streetlight Fault Reporting</strong>
+    <div style="display:flex;align-items:center;gap:12px"><span class="who" id="who"></span><button class="btn ghost" id="logout" style="color:#ffffff;border-color:rgba(255,255,255,.45);padding:6px 12px">Log out</button></div>
+  </header>
+  <main>
+    <div class="tabs" role="tablist" id="appTabs"></div>
+    <div id="view"></div>
+  </main>
+</section>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const STATUS=["Submitted","Under review","Forwarded to municipality","Resolved"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* storage with in-memory fallback */
+const mem={};
+const store={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}},
+  set(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let users=store.get("slf_users",null);
+if(!users){users=[{name:"Demo Citizen",email:"citizen@streetlight.demo",pass:"citizen123",role:"citizen"},{name:"Project Admin",email:"admin@streetlight.demo",pass:"admin123",role:"admin"}];store.set("slf_users",users)}
+let reports=store.get("slf_reports",[]);
+let me=store.get("slf_session",null);
+let tab="report",draft={pole:"",addr:"",desc:"",photo:""},demoStep=0,filter="All";
+const saveR=()=>store.set("slf_reports",reports);
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add("hidden"),2400)}
+
+/* auth */
+function showAuthTab(login){const a=$("#auth"),m=login?"login":"register";if(a.dataset.mode===m)return;$("#authErr").textContent="";a.classList.add("moving");setTimeout(()=>{a.dataset.mode=m;$("#loginForm").classList.toggle("hidden",!login);$("#regForm").classList.toggle("hidden",login)},220);setTimeout(()=>{a.classList.remove("moving");dispatchEvent(new Event("resize"))},900)}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showAuthTab(b.dataset.go==="login"));
+document.querySelectorAll("[data-fill]").forEach(b=>b.onclick=()=>{const[e,p]=b.dataset.fill.split("|");showAuthTab(true);$("#lEmail").value=e;$("#lPass").value=p});
+$("#lBtn").onclick=()=>{
+  const e=$("#lEmail").value.trim().toLowerCase(),p=$("#lPass").value;
+  const u=users.find(x=>x.email===e&&x.pass===p);
+  if(!u){$("#authErr").textContent="Email or password is incorrect. Check both and try again.";return}
+  startSession(u)};
+$("#rBtn").onclick=()=>{
+  const name=$("#rName").value.trim(),email=$("#rEmail").value.trim().toLowerCase(),pass=$("#rPass").value;
+  if(!name||!/^\S+@\S+\.\S+$/.test(email)){$("#authErr").textContent="Enter your name and a valid email address.";return}
+  if(pass.length<6){$("#authErr").textContent="Use a password with at least 6 characters.";return}
+  if(users.some(x=>x.email===email)){$("#authErr").textContent="An account with this email already exists. Log in instead.";return}
+  const u={name,email,pass,role:"citizen"};users.push(u);store.set("slf_users",users);startSession(u)};
+function startSession(u){me={name:u.name,email:u.email,role:u.role};store.set("slf_session",me);tab=me.role==="admin"?"admin":"report";demoStep=0;enter()}
+$("#logout").onclick=()=>{me=null;store.set("slf_session",null);$("#app").classList.add("hidden");$("#auth").classList.remove("hidden");$("#lPass").value=""};
+function enter(){$("#auth").classList.add("hidden");$("#app").classList.remove("hidden");$("#who").textContent=`${me.name} (${me.role})`;render()}
+
+/* app shell */
+function render(){
+  const tabs=me.role==="admin"?[["admin","All complaints"],["demo","Demo"]]:[["report","Report a fault"],["demo","Demo"],["mine","My reports"]];
+  $("#appTabs").innerHTML=tabs.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${tab===k}" data-t="${k}">${l}</button>`).join("");
+  $("#appTabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  ({report:vReport,mine:vMine,admin:vAdmin,demo:vDemo})[tab]();
+}
+const badge=s=>`<span class="badge s${STATUS.indexOf(s)}">${esc(s)}</span>`;
+function repCard(r,admin){
+  return `<div class="card rep">${r.photo?`<img src="${r.photo}" alt="Photo of fault at ${esc(r.pole)}">`:`<div class="noimg"></div>`}
+  <div><h3>${esc(r.pole)} ${badge(r.status)}</h3><p>${esc(r.addr)}</p><p>${esc(r.desc)}</p>
+  <p class="note">${esc(r.id)} · ${esc(r.by)} · ${new Date(r.at).toLocaleString()}</p></div>
+  <div>${admin?`<label for="st-${r.id}" class="note" style="margin:0">Status</label><select id="st-${r.id}" data-id="${r.id}">${STATUS.map(s=>`<option${s===r.status?" selected":""}>${s}</option>`).join("")}</select>`:""}</div></div>`}
+
+/* citizen: report form */
+function vReport(){
+  $("#view").innerHTML=`<div class="card"><h2>Report a streetlight fault</h2><p class="note">All four details help the admin review your complaint. GPS is optional, so enter the address by hand.</p>
+  <div class="grid2"><div><label for="fPole">Pole number</label><input id="fPole" placeholder="POLE-101" value="${esc(draft.pole)}"></div>
+  <div><label for="fAddr">Address / location</label><input id="fAddr" placeholder="Road, area or nearby landmark" value="${esc(draft.addr)}"></div></div>
+  <label for="fDesc">Description</label><textarea id="fDesc" placeholder="Not working, flickering or damaged">${esc(draft.desc)}</textarea>
+  <label for="fPhoto">Photo of the fault</label><input id="fPhoto" type="file" accept="image/*">
+  <img id="prev" class="photoprev ${draft.photo?"":"hidden"}" src="${draft.photo}" alt="Selected photo preview">
+  <div class="err" id="fErr" role="alert"></div>
+  <button class="btn" id="fSend" type="button">Submit complaint</button></div>`;
+  ["Pole","Addr","Desc"].forEach(k=>$("#f"+k).oninput=e=>draft[k.toLowerCase()]=e.target.value);
+  $("#fPhoto").onchange=async e=>{const f=e.target.files[0];if(!f)return;draft.photo=await shrink(f);if(!draft.photo){$("#prev").classList.add("hidden");$("#fErr").textContent="This photo can't be read. Choose a JPG or PNG image (iPhone HEIC photos are not supported).";return}$("#fErr").textContent="";$("#prev").src=draft.photo;$("#prev").classList.remove("hidden")};
+  $("#fSend").onclick=()=>{
+    if(!draft.pole.trim()||!draft.addr.trim()||!draft.desc.trim()){$("#fErr").textContent="Fill in pole number, address and description before you submit.";return}
+    if(!draft.photo){$("#fErr").textContent="Add a photo of the fault.";return}
+    addReport(draft,me.name);draft={pole:"",addr:"",desc:"",photo:""};toast("Complaint submitted");tab="mine";render()};
+}
+function addReport(d,by){
+  const n=reports.length+1;
+  reports.unshift({id:"CMP-"+String(n).padStart(3,"0")+"-"+Math.random().toString(36).slice(2,5).toUpperCase(),pole:d.pole.trim().toUpperCase(),addr:d.addr.trim(),desc:d.desc.trim(),photo:d.photo,status:STATUS[0],by,email:me.email,at:Date.now()});saveR()}
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,480/i.width),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.7))};i.onerror=()=>res("");i.src=r.result};r.readAsDataURL(file)})}
+
+/* citizen: my reports */
+function vMine(){
+  const mine=reports.filter(r=>r.email===me.email);
+  $("#view").innerHTML=mine.length?mine.map(r=>repCard(r,false)).join(""):`<div class="card empty">You have not reported a fault yet. Use “Report a fault” to send your first complaint.</div>`}
+
+/* admin */
+function vAdmin(){
+  const c=s=>reports.filter(r=>r.status===s).length,list=reports.filter(r=>filter==="All"||r.status===filter);
+  $("#view").innerHTML=`<div class="stats">${[["Total",reports.length],["Submitted",c(STATUS[0])],["Under review",c(STATUS[1])],["Resolved",c(STATUS[3])]].map(([l,n])=>`<div class="card stat"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
+  <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><label for="flt" style="margin:0">Show</label><select id="flt" style="width:auto">${["All",...STATUS].map(s=>`<option${s===filter?" selected":""}>${s}</option>`).join("")}</select></div>
+  <p class="note">Update a status only after the municipal office confirms it.</p>
+  ${list.length?list.map(r=>repCard(r,true)).join(""):`<div class="card empty">No complaints here yet. Open the Demo tab to load sample complaints.</div>`}`;
+  $("#flt").onchange=e=>{filter=e.target.value;vAdmin()};
+  document.querySelectorAll("select[data-id]").forEach(s=>s.onchange=()=>{const r=reports.find(x=>x.id===s.dataset.id);r.status=s.value;saveR();toast(`${r.pole} marked “${r.status}”`);vAdmin()})}
+
+/* demo module */
+const SAMPLES=[
+ ["POLE-101","MG Road near bus stand, K.G.F","Lamp is not working since two nights."],
+ ["POLE-214","Robertsonpet 3rd Cross, opposite the post office","Light flickers on and off after sunset."],
+ ["POLE-309","Oorgaum Main Road, near the temple arch","Lamp cover is broken and hanging."],
+ ["POLE-412","Champion Reefs Circle","Whole pole is dark; wires visible at the base."]];
+const STEPS=["Open website","Enter pole no. & address","Upload photo","Describe fault","Submit complaint","Admin reviews"];
+function samplePhoto(seed){const c=document.createElement("canvas");c.width=320;c.height=240;const x=c.getContext("2d");
+  x.fillStyle="#1b2433";x.fillRect(0,0,320,240);x.fillStyle="#7d6a9e";x.fillRect(150,50,8,190);x.fillRect(150,50,60,8);
+  x.fillStyle=seed%2?"#ffd6e3":"#4a5468";x.fillRect(196,52,34,10);
+  x.fillStyle="#9aa6b8";x.font="14px sans-serif";x.fillText("Sample photo "+seed,12,24);return c.toDataURL("image/jpeg",.7)}
+function vDemo(){
+  const d=SAMPLES[0];
+  $("#view").innerHTML=`<div class="card"><h2>Try the workflow</h2>
+  <p class="note">Walk through the six steps from the project plan. Each click performs one step with sample data${me.role==="admin"?"":" and adds a real complaint to your list"}.</p>
+  <ol class="steps">${STEPS.map((s,i)=>`<li class="${i<demoStep?"done":i===demoStep?"now":""}">${i+1}. ${s}</li>`).join("")}</ol>
+  <div id="demoOut" class="note" style="min-height:3em">${demoStep>0?`${esc(draft.pole||d[0])}${demoStep>1?" · "+esc(d[1]):""}${demoStep>3?" · “"+esc(d[2])+"”":""}`:"Press the button to begin."}</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <button class="btn" id="dNext" type="button">${demoStep>=6?"Run again":demoStep===0?"Start demo":"Do step "+(demoStep+1)}</button>
+    <button class="btn ghost" id="dLoad" type="button">Load 4 sample complaints</button>
+    <button class="btn ghost" id="dClear" type="button">Clear all complaints</button></div></div>`;
+  $("#dNext").onclick=()=>{
+    if(demoStep>=6){demoStep=0;draft={pole:"",addr:"",desc:"",photo:""};return vDemo()}
+    if(demoStep===0)draft={pole:"",addr:"",desc:"",photo:""};
+    if(demoStep===1){draft.pole=d[0];draft.addr=d[1]}
+    if(demoStep===2)draft.photo=samplePhoto(1);
+    if(demoStep===3)draft.desc=d[2];
+    if(demoStep===4){addReport(draft,me.role==="admin"?"Demo Citizen":me.name);draft={pole:"",addr:"",desc:"",photo:""};toast("Demo complaint submitted")}
+    if(demoStep===5){const r=reports.find(x=>x.status===STATUS[0]);if(r){r.status=STATUS[1];saveR();toast(`Admin moved ${r.pole} to “Under review”`)}}
+    demoStep++;vDemo()};
+  $("#dLoad").onclick=()=>{SAMPLES.forEach((s,i)=>reports.unshift({id:"DEMO-"+String(i+1).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,5).toUpperCase(),pole:s[0],addr:s[1],desc:s[2],photo:samplePhoto(i),status:STATUS[i%3],by:"Sample data",email:me.email,at:Date.now()-i*3600e3}));saveR();toast("4 sample complaints added")};
+  $("#dClear").onclick=()=>{reports=[];saveR();toast("All complaints cleared")};
+}
+
+if(me&&users.some(u=>u.email===me.email))enter();
+</script>
+</body>
+</html>
